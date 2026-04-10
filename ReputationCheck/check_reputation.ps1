@@ -82,7 +82,7 @@ function Check-VirusTotal {
         if ($stats) {
             $malicious = $stats.malicious
             $total = $stats.malicious + $stats.harmless + $stats.suspicious + $stats.undetected
-            return "$malicious/$total flagged"
+            return "$malicious/$total security vendors flagged this IP address as malicious"
         }
         else {
             return "No Data"
@@ -105,7 +105,7 @@ function Check-AbuseIPDB {
         $data = $response.data
 
         if ($data) {
-            return "Reports: $($data.totalReports), Confidence: $($data.abuseConfidenceScore)%"
+            return "This IP was reported $($data.totalReports) times in the last 365 days. Confidence of Abuse is $($data.abuseConfidenceScore)%."
         }
         else {
             return "No Data"

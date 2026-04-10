@@ -46,15 +46,15 @@ Write-Host "Total IPs to process: $($IPs.Count)" -ForegroundColor Green
 
 # Step 5: API Keys
 $VTKeys = @(
-    "YOUR_VT_KEY_1",
-    "YOUR_VT_KEY_2",
-    "YOUR_VT_KEY_3"
+    "00bf7b55d63e5ee0330809cfc6b85216828870d1c86c2c3bf95fdfb801453125",
+    "db4ac33868a6917db9d6c8672fc70f0f3e003f1feee1348a0428da289efa636e",
+    "df47e7c3cb3bdfa9f380a56c51f784553ee93adb157d33d692cde992c2c4bd1b"
 )
 
 $AbuseKeys = @(
-    "YOUR_ABUSE_KEY_1",
-    "YOUR_ABUSE_KEY_2",
-    "YOUR_ABUSE_KEY_3"
+    "cebaa6eae422f6532a84dbbdd28d34dddd44777fb754497f050845983e37c070047b126f2f896792",
+    "ee024aaab6ef630a34e523ac6723b7bda62ea001501fb237d7a3cce77c62b4e2c2254e9bb57950b7",
+    "0d06379da021e18e636c1bcca4eb4d1c31daf1d55a530dad0808711ce7ea80d09846e39cf760f95c"
 )
 
 $vtIndex = 0

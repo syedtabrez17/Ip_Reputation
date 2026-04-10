@@ -8,6 +8,7 @@ Write-Host "Starting Reputation Check Pipeline..." -ForegroundColor Cyan
 $ParentDir = Split-Path -Parent $PSScriptRoot
 $InputCSV = Join-Path $ParentDir "IPExtractor\Result\Extracted_IPs.csv"
 $OutputFolder = Join-Path $PSScriptRoot "Result"
+$OutputCSV = Join-Path $OutputFolder "Reputation_Report.csv"
 
 # Step 2: Prepare Output Folder (Clean Start)
 if (-not (Test-Path $OutputFolder)) {
@@ -43,19 +44,18 @@ if (-not $IPs -or $IPs.Count -eq 0) {
 
 Write-Host "Total IPs to process: $($IPs.Count)" -ForegroundColor Green
 
-# Step 5: API Keys (Replace with your actual keys)
+# Step 5: API Keys
 $VTKeys = @(
-    "00bf7b55d63e5ee0330809c2c3bf95fdfb801453125",
-    "db4ac33868a6917db9e1348a0428da289efa636e",
-    "df47e7c3cb3bdfa9f380a56c51f7845e992c2c4bd1b"
+    "YOUR_VT_KEY_1",
+    "YOUR_VT_KEY_2",
+    "YOUR_VT_KEY_3"
 )
 
 $AbuseKeys = @(
-    "cebaa6eae422f6532a84db497f050845983e37c070047b126f2f896792",
-    "ee024aaab6ef630a34e523ac67201501fb237d7a3cce77c62b4e2c2254e9bb57950b7",
-	"0d06379da021e18e636c1bcf1d55a530dad0808711ce7ea80d09846e39cf760f95c"
+    "YOUR_ABUSE_KEY_1",
+    "YOUR_ABUSE_KEY_2",
+    "YOUR_ABUSE_KEY_3"
 )
-
 
 $vtIndex = 0
 $abuseIndex = 0
@@ -78,10 +78,15 @@ function Check-VirusTotal {
         }
 
         $stats = $response.data.attributes.last_analysis_stats
-        $malicious = $stats.malicious
-        $total = $stats.malicious + $stats.harmless + $stats.suspicious + $stats.undetected
 
-        return "$malicious/$total security vendors flagged this IP address as malicious"
+        if ($stats) {
+            $malicious = $stats.malicious
+            $total = $stats.malicious + $stats.harmless + $stats.suspicious + $stats.undetected
+            return "$malicious/$total flagged"
+        }
+        else {
+            return "No Data"
+        }
     }
     catch {
         return "VirusTotal Error"
@@ -97,10 +102,14 @@ function Check-AbuseIPDB {
             "Accept" = "application/json"
         }
 
-        $reports = $response.data.totalReports
-        $confidence = $response.data.abuseConfidenceScore
+        $data = $response.data
 
-        return "This IP was reported $reports times in the last 365 days. Confidence of Abuse is $confidence%."
+        if ($data) {
+            return "Reports: $($data.totalReports), Confidence: $($data.abuseConfidenceScore)%"
+        }
+        else {
+            return "No Data"
+        }
     }
     catch {
         return "AbuseIPDB Error"
@@ -111,8 +120,6 @@ function Check-AbuseIPDB {
 
 $MaxBatchSize = 20
 $totalIPs = $IPs.Count
-$OutputCSV = Join-Path $OutputFolder "Reputation_Report.csv"
-
 $FileCreated = $false
 
 for ($i = 0; $i -lt $totalIPs; ) {
@@ -127,10 +134,11 @@ for ($i = 0; $i -lt $totalIPs; ) {
     Write-Host "`nProcessing batch: $startIndex → $endIndex"
     Write-Host "Batch size: $CurrentBatchSize"
 
-    # Temporary batch results
     $BatchResults = @()
 
     foreach ($ip in $batch) {
+
+        if (-not $ip) { continue }
 
         Write-Host "Checking IP: $ip"
 
@@ -142,37 +150,33 @@ for ($i = 0; $i -lt $totalIPs; ) {
 
         $BatchResults += [PSCustomObject]@{
             IP            = $ip
-            "Virus Total" = $vtResult
-            "Abuse DB"    = $abuseResult
+            VirusTotal    = $vtResult
+            AbuseIPDB     = $abuseResult
         }
     }
 
-    # Write after EACH batch
-    if (-not $FileCreated) {
-        # First batch → create file with header
-        $BatchResults | Export-Csv -Path $OutputCSV -NoTypeInformation
-        $FileCreated = $true
-        Write-Host "CSV created after first batch" -ForegroundColor Green
+    try {
+        if (-not $FileCreated) {
+            $BatchResults | Export-Csv -Path $OutputCSV -NoTypeInformation -ErrorAction Stop
+            $FileCreated = $true
+            Write-Host "CSV created after first batch" -ForegroundColor Green
+        }
+        else {
+            $BatchResults | Export-Csv -Path $OutputCSV -NoTypeInformation -Append -ErrorAction Stop
+            Write-Host "CSV updated with new batch" -ForegroundColor Green
+        }
     }
-    else {
-        # Next batches → append
-        $BatchResults | Export-Csv -Path $OutputCSV -NoTypeInformation -Append
-        Write-Host "CSV updated with new batch" -ForegroundColor Green
+    catch {
+        Write-Host "ERROR writing to CSV (file may be open): $OutputCSV" -ForegroundColor Red
+        exit
     }
 
-    # Move pointer
     $i += $CurrentBatchSize
 
-    # Sleep condition
     if (($CurrentBatchSize -eq $MaxBatchSize) -and ($i -lt $totalIPs)) {
         Write-Host "Waiting 10 seconds before next batch..." -ForegroundColor Yellow
         Start-Sleep -Seconds 10
     }
 }
-
-# Step 8: Export Results
-$OutputCSV = Join-Path $OutputFolder "Reputation_Report.csv"
-
-$Results | Export-Csv -Path $OutputCSV -NoTypeInformation
 
 Write-Host "`nReputation report saved at: $OutputCSV" -ForegroundColor Green
